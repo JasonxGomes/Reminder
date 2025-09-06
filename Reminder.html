@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Poems & Music — For You</title>
+  <meta name="description" content="A tiny site to share daily poems and songs, with comments and YouTube links." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{
+      --bg:#0f1117; --card:#151826; --text:#f4f6fb; --muted:#b6bdd6;
+      --accent:#ff7aa2; --accent2:#7ac8ff; --ring:rgba(255,122,162,.35);
+      --radius:18px; --shadow:0 12px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; background:radial-gradient(900px 500px at 120% -20%,#1c1531 0,transparent 60%),radial-gradient(900px 500px at -20% 10%,#142238 0,transparent 60%),var(--bg); color:var(--text)}
+    .wrap{max-width:980px; margin:0 auto; padding:26px}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px}
+    h1{margin:0; font-size:clamp(24px,4.6vw,36px)}
+    .sub{color:var(--muted); font-weight:300}
+    .logo{width:48px;height:48px;border-radius:14px; background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:var(--shadow)}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 30%),var(--card); border:1px solid rgba(255,255,255,.06); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px}
+    button,.btn{appearance:none; border:none; cursor:pointer; border-radius:12px; padding:12px 14px; font-weight:600; color:var(--text); background:linear-gradient(180deg,rgba(255,122,162,.22),rgba(255,122,162,.12)); border:1px solid var(--ring); box-shadow:0 4px 12px rgba(255,122,162,.12); transition:transform .08s ease,filter .2s ease}
+    button:hover{transform:translateY(-1px);filter:brightness(1.05)}
+    button:active{transform:translateY(0) scale(.98)}
+    .ghost{background:transparent; border-color:rgba(255,255,255,.12); box-shadow:none}
+    input, textarea{width:100%; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.16); color:var(--text); padding:10px 12px; border-radius:10px; outline:none}
+    label{font-size:13px; color:var(--muted)}
+    .grid{display:grid; grid-template-columns:1fr; gap:18px}
+    @media(min-width:900px){ .grid{ grid-template-columns:1.05fr .95fr } }
+    .pill{display:inline-block; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); color:#d9eeff; font-size:12px}
+    .post{display:grid; gap:10px}
+    .poem{white-space:pre-wrap; line-height:1.6}
+    .comment{display:flex; gap:10px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);flex:0 0 10px;margin-top:.6em}
+    .ytembed{position:relative; padding-bottom:56.25%; height:0; overflow:hidden; border-radius:14px; border:1px solid rgba(255,255,255,.12)}
+    .ytembed iframe{position:absolute; inset:0; width:100%; height:100%}
+    footer{margin:18px 0; color:var(--muted); font-size:13px; display:flex; align-items:center; justify-content:space-between}
+    .danger{color:#ffb3c6}
+    .success{color:#b9fbc0}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="row">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Poems & Music</h1>
+          <div class="sub">Share a poem and a song each day • comments + YouTube links</div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="ownerToggle" class="ghost">Owner mode ▸</button>
+        <button id="copyLink" class="ghost">Copy site link</button>
+      </div>
+    </header>
+
+    <div class="grid" style="margin-top:18px">
+      <!-- Left: Feed -->
+      <section class="card" id="feedCard">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px">
+          <strong>Latest posts</strong>
+          <span class="pill" id="status">Disconnected</span>
+        </div>
+        <div id="feed"></div>
+      </section>
+
+      <!-- Right: Composer + Suggest Song -->
+      <aside class="card">
+        <div id="ownerBox" style="display:none">
+          <h3 style="margin:6px 0 10px">Create a post (you)</h3>
+          <div class="row" style="gap:12px">
+            <div style="flex:1">
+              <label>Title (optional)</label>
+              <input id="titleInput" placeholder="e.g., September Rain" />
+            </div>
+            <div style="width:160px">
+              <label>Date</label>
+              <input id="dateInput" type="date" />
+            </div>
+          </div>
+          <div style="margin-top:10px">
+            <label>Poem</label>
+            <textarea id="poemInput" rows="6" placeholder="Write your poem here…"></textarea>
+          </div>
+          <div style="margin-top:10px">
+            <label>YouTube song link (optional)</label>
+            <input id="ytInput" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button id="publishBtn">Publish</button>
+            <button id="clearBtn" class="ghost">Clear</button>
+          </div>
+          <p class="sub" style="margin-top:8px">Tip: One post per day keeps it special. You can always edit later (coming soon).</p>
+          <hr style="margin:16px 0; border-color:rgba(255,255,255,.08)">
+        </div>
+
+        <div>
+          <h3 style="margin:6px 0 10px">Suggest a song (anyone)</h3>
+          <p class="sub" style="margin-top:0">She (or friends) can drop a YouTube link for today's poem.</p>
+          <div>
+            <label>Your name</label>
+            <input id="guestName" placeholder="e.g., Maya" />
+          </div>
+          <div style="margin-top:10px">
+            <label>YouTube link</label>
+            <input id="guestYT" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <div style="margin-top:10px">
+            <label>Message (optional)</label>
+            <textarea id="guestMsg" rows="3" placeholder="Why this song?"></textarea>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button id="suggestBtn">Add to today's post</button>
+          </div>
+          <p id="suggestStatus" class="sub" style="margin-top:8px"></p>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      <div>Made with ♥ by <span id="ownerName">You</span></div>
+      <div class="sub">v1.0 • Supabase • 1-file site</div>
+    </footer>
+  </div>
+
+  <script>
+    // =====================
+    // CONFIG (edit these)
+    // =====================
+    const OWNER_NAME = "Jason"; // shown in footer
+
+    // 1) Create a free Supabase project: https://supabase.com
+    // 2) Paste your URL and anon key here:
+    const SUPABASE_URL = ""; // e.g., https://xyzcompany.supabase.co
+    const SUPABASE_ANON_KEY = ""; // Project Settings > API > anon key
+
+    // 3) (Optional) Simple owner passphrase to reveal composer (not secure, but fine for a small gift)
+    const OWNER_PASSPHRASE = "rose";
+
+    // =====================
+    // DB schema (create these tables and policies)
+    // =====================
+    /*
+    -- Run this SQL in Supabase > SQL editor
+
+    create table posts (
+      id uuid primary key default gen_random_uuid(),
+      created_at timestamp with time zone default now(),
+      post_date date not null,
+      title text,
+      poem text not null,
+      yt_url text
+    );
+
+    create table comments (
+      id uuid primary key default gen_random_uuid(),
+      created_at timestamp with time zone default now(),
+      post_id uuid references posts(id) on delete cascade,
+      author text,
+      message text,
+      yt_url text
+    );
+
+    -- Enable Row Level Security
+    alter table posts enable row level security;
+    alter table comments enable row level security;
+
+    -- Public can read everything
+    create policy "read posts" on posts for select using (true);
+    create policy "read comments" on comments for select using (true);
+
+    -- Anyone can insert posts & comments (for small personal site). For stricter control, see note below.
+    create policy "write posts" on posts for insert with check (true);
+    create policy "write comments" on comments for insert with check (true);
+
+    -- Optional: later, restrict posts to a service role by requiring a shared secret header via Edge Functions, etc.
+    */
+
+    // =====================
+    // Helpers
+    // =====================
+    const $ = (id) => document.getElementById(id);
+    $("ownerName").textContent = OWNER_NAME;
+
+    function todayDateStr(){ const d = new Date(); return d.toISOString().slice(0,10); }
+    function fmtDate(dStr){ return new Date(dStr + 'T00:00:00').toLocaleDateString(undefined,{weekday:'short', month:'short', day:'numeric'}); }
+
+    function ytIdFromUrl(url){
+      if(!url) return null;
+      try{
+        const u = new URL(url);
+        if(u.hostname.includes('youtube.com')) return u.searchParams.get('v');
+        if(u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+      }catch(e){ return null }
+      return null;
+    }
+
+    function el(tag, attrs={}, children=[]) {
+      const node = document.createElement(tag);
+      Object.entries(attrs).forEach(([k,v]) => {
+        if(k === 'class') node.className = v; else if(k === 'html') node.innerHTML = v; else node.setAttribute(k,v);
+      });
+      children.forEach(c => node.appendChild(c));
+      return node;
+    }
+
+    // =====================
+    // Supabase init
+    // =====================
+    let sb = null;
+    if(SUPABASE_URL && SUPABASE_ANON_KEY){
+      sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      $("status").textContent = 'Connected';
+      $("status").classList.add('success');
+    } else {
+      $("status").textContent = 'Add Supabase keys to enable sync';
+      $("status").classList.add('danger');
+    }
+
+    // =====================
+    // Owner mode
+    // =====================
+    const ownerToggle = $("ownerToggle");
+    ownerToggle.onclick = () => {
+      const pass = prompt('Enter passphrase to enable Owner mode:');
+      if(pass && pass === OWNER_PASSPHRASE){
+        $("ownerBox").style.display = 'block';
+        ownerToggle.textContent = 'Owner mode ✓';
+        if(!$("dateInput").value) $("dateInput").value = todayDateStr();
+      } else {
+        alert('Wrong passphrase.');
+      }
+    };
+
+    $("copyLink").onclick = async () => {
+      try{ await navigator.clipboard.writeText(location.href); ownerToggle.blur(); this?.textContent=''; alert('Link copied!'); }catch(e){ alert('Copy failed.'); }
+    }
+
+    // =====================
+    // Publishing posts
+    // =====================
+    async function publish(){
+      if(!sb){ alert('Connect Supabase first (edit config at top).'); return; }
+      const title = $("titleInput").value.trim() || null;
+      const poem = $("poemInput").value.trim();
+      const date = $("dateInput").value || todayDateStr();
+      const yt = $("ytInput").value.trim() || null;
+      if(!poem){ alert('Poem cannot be empty.'); return; }
+      const { data, error } = await sb.from('posts').insert({ post_date: date, title, poem, yt_url: yt }).select().single();
+      if(error){ alert('Publish failed: '+ error.message); return; }
+      $("titleInput").value = '';
+      $("poemInput").value = '';
+      $("ytInput").value = '';
+      await loadFeed();
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    $("publishBtn").onclick = publish;
+    $("clearBtn").onclick = () => { $("titleInput").value=''; $("poemInput").value=''; $("ytInput").value=''; };
+
+    // =====================
+    // Suggest song to today's post
+    // =====================
+    async function suggestSong(){
+      if(!sb){ alert('Connect Supabase first (edit config at top).'); return; }
+      const name = $("guestName").value.trim() || 'Anonymous';
+      const yt = $("guestYT").value.trim();
+      const msg = $("guestMsg").value.trim() || null;
+      if(!yt){ $("suggestStatus").textContent = 'Please paste a YouTube link.'; return; }
+      // find or create today's post
+      const today = todayDateStr();
+      let { data: post, error: postErr } = await sb.from('posts').select('*').eq('post_date', today).maybeSingle();
+      if(postErr){ $("suggestStatus").textContent = 'Error: '+postErr.message; return; }
+      if(!post){
+        const ins = await sb.from('posts').insert({ post_date: today, title: 'Today', poem: '—', yt_url: null }).select().single();
+        if(ins.error){ $("suggestStatus").textContent = 'Create failed: '+ins.error.message; return; }
+        post = ins.data;
+      }
+      const { error } = await sb.from('comments').insert({ post_id: post.id, author: name, message: msg, yt_url: yt });
+      if(error){ $("suggestStatus").textContent = 'Could not add: '+error.message; return; }
+      $("suggestStatus").textContent = 'Added!';
+      $("guestYT").value=''; $("guestMsg").value='';
+      await loadFeed();
+    }
+    $("suggestBtn").onclick = suggestSong;
+
+    // =====================
+    // Render feed
+    // =====================
+    async function loadFeed(){
+      if(!sb){ $("feed").innerHTML = `<p class="sub">Add Supabase URL + anon key at the top, then refresh. After that, your posts and comments will load here.</p>`; return; }
+      const { data: posts, error } = await sb.from('posts').select('*').order('post_date', { ascending: false }).limit(30);
+      if(error){ $("feed").innerHTML = `<p class="danger">Error: ${error.message}</p>`; return; }
+      $("feed").innerHTML = '';
+      for(const p of posts){
+        const node = renderPost(p);
+        $("feed").appendChild(node);
+        await loadCommentsInto(node.querySelector('.comments'), p.id);
+      }
+    }
+
+    function renderPost(p){
+      const ytId = ytIdFromUrl(p.yt_url);
+      const top = el('div', { class: 'row', style: 'justify-content:space-between' }, [
+        el('div', { class: 'pill' }, [document.createTextNode(fmtDate(p.post_date))]),
+        el('strong', {}, [document.createTextNode(p.title || 'Untitled')])
+      ]);
+
+      const poem = el('div', { class: 'poem' }, [document.createTextNode(p.poem || '')]);
+      const ytwrap = ytId ? el('div', { class: 'ytembed' }, [
+        el('iframe', { src: `https://www.youtube.com/embed/${ytId}`, frameborder: '0', allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture', allowfullscreen: '' })
+      ]) : null;
+
+      const commentsWrap = el('div', { class: 'post card', style: 'margin-top:10px' }, [
+        el('div', { class: 'row', style: 'justify-content:space-between' }, [ el('strong', {}, [document.createTextNode('Comments & Songs')]), el('span', { class: 'pill' }, [document.createTextNode('Add yours below')]) ])
+      ]);
+      commentsWrap.classList.add('comments');
+
+      const container = el('article', { class: 'post card', style: 'margin-bottom:14px' }, [top, poem]);
+      if(ytwrap) container.appendChild(ytwrap);
+      container.appendChild(commentsWrap);
+      return container;
+    }
+
+    async function loadCommentsInto(container, postId){
+      // List existing comments
+      const { data: cs, error } = await sb.from('comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
+      if(error){ container.appendChild(el('p',{ class:'danger' },[document.createTextNode('Failed to load comments') ])); return; }
+
+      // Render comments
+      cs.forEach(c => container.appendChild(renderComment(c)));
+
+      // New comment form
+      container.appendChild(renderCommentForm(postId));
+    }
+
+    function renderComment(c){
+      const ytId = ytIdFromUrl(c.yt_url);
+      const who = c.author || 'Anonymous';
+      const when = new Date(c.created_at).toLocaleString();
+      const head = el('div', { class:'row', style:'justify-content:space-between' }, [
+        el('div', { class:'row' }, [ el('span', { class:'pill' }, [document.createTextNode(who)]), el('span', { class:'sub', style:'margin-left:8px' }, [document.createTextNode(when)]) ]),
+      ]);
+      const text = c.message ? el('div', { class:'poem', style:'font-size:14px' }, [document.createTextNode(c.message)]) : null;
+      const ytwrap = ytId ? el('div', { class:'ytembed', style:'margin-top:8px' }, [ el('iframe', { src:`https://www.youtube.com/embed/${ytId}`, frameborder:'0', allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture', allowfullscreen:'' }) ]) : null;
+      const block = el('div', { class:'card', style:'margin-top:10px' }, [ head ]);
+      if(text) block.appendChild(text);
+      if(ytwrap) block.appendChild(ytwrap);
+      return block;
+    }
+
+    function renderCommentForm(postId){
+      const name = el('input', { placeholder:'Your name' });
+      const msg = el('textarea', { rows:'3', placeholder:'Say something nice (optional)…' });
+      const yt = el('input', { placeholder:'YouTube link (optional)' });
+      const btn = el('button', { }, [document.createTextNode('Post comment')]);
+      const status = el('p', { class:'sub' }, []);
+      const box = el('div', { class:'card', style:'margin-top:10px' }, [ name, el('div',{style:'height:8px'}), msg, el('div',{style:'height:8px'}), yt, el('div',{style:'height:10px'}), btn, status ]);
+      btn.onclick = async () => {
+        if(!sb){ alert('Connect Supabase first (config at top).'); return; }
+        const { error } = await sb.from('comments').insert({ post_id: postId, author: name.value.trim() || 'Anonymous', message: msg.value.trim() || null, yt_url: yt.value.trim() || null });
+        if(error){ status.textContent = 'Error: '+error.message; status.className='danger'; return; }
+        status.textContent = 'Posted!'; status.className='success';
+        name.value=''; msg.value=''; yt.value='';
+        await loadFeed();
+      };
+      return box;
+    }
+
+    // =====================
+    // Realtime updates (optional)
+    // =====================
+    async function subscribeRealtime(){
+      if(!sb) return;
+      sb.channel('any').on('postgres_changes', { event:'INSERT', schema:'public', table:'comments' }, loadFeed)
+                       .on('postgres_changes', { event:'INSERT', schema:'public', table:'posts' }, loadFeed)
+                       .subscribe();
+    }
+
+    // =====================
+    // Init
+    // =====================
+    (async function init(){
+      await loadFeed();
+      subscribeRealtime();
+      // Prefill date
+      const di = $("dateInput"); if(di && !di.value) di.value = todayDateStr();
+    })();
+  </script>
+</body>
+</html>
